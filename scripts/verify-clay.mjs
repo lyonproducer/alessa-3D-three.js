@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { studies } from './model-studies.mjs';
 globalThis.ProgressEvent ??= class ProgressEvent extends Event {
   constructor(type, init = {}) {
     super(type);
@@ -56,7 +57,7 @@ const parent = new THREE.Group();
 const solid = createSolidLayers(parent);
 const models = [];
 const loader = new GLTFLoader();
-for (const month of ['mayo', 'junio', 'julio', 'agosto']) {
+for (const { month } of studies) {
   const { scene } = await loader.parseAsync(
     await readFile(new URL(`public/models/${month}.gltf`, root), 'utf8'),
     '',
@@ -139,5 +140,5 @@ assert.equal(disposed, 1);
 globalThis.fetch = originalFetch;
 timings.sort((a, b) => a - b);
 console.log(
-  `Clay verified: all 16 month pairs, finite opaque surface, exact start, interruption continuity, mode switching and cleanup. Median update: ${timings[Math.floor(timings.length / 2)].toFixed(1)} ms.`,
+  `Clay verified: all ${models.length ** 2} month pairs, finite opaque surface, exact start, interruption continuity, mode switching and cleanup. Median update: ${timings[Math.floor(timings.length / 2)].toFixed(1)} ms.`,
 );

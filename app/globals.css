@@ -377,7 +377,7 @@ button svg {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 50px;
+  gap: clamp(8px, 3vw, 38px);
 }
 .month-selector:before {
   content: '';
@@ -405,7 +405,7 @@ button svg {
 .month-selector button:hover {
   color: var(--foreground);
 }
-.month-selector button > span {
+.month-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
@@ -416,11 +416,14 @@ button svg {
 .month-selector .selected {
   color: #e5e5e5;
 }
-.month-selector .selected > span {
+.month-selector .selected .month-dot {
   background: #d0d0d0;
   box-shadow:
     0 0 0 4px #3d3d3d,
     0 0 18px #b4b4b466;
+}
+.month-short {
+  display: none;
 }
 .art-label {
   position: absolute;
@@ -498,6 +501,17 @@ button svg {
   background: #000000;
   border: 1px solid #454545;
   border-radius: 8px;
+}
+.memory-video > summary {
+  cursor: pointer;
+  padding: 12px 4px;
+  min-height: 44px;
+  color: var(--foreground);
+  font-size: 14px;
+}
+.memory-video > summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 .thumbnails {
   position: relative;
@@ -702,11 +716,21 @@ footer .wordmark {
   }
   .month-selector {
     bottom: 55px;
-    gap: clamp(12px, 4vw, 28px);
+    width: calc(100% - 12px);
+    max-width: 480px;
+    justify-content: space-between;
+    gap: 0;
   }
   .month-selector button {
     font-size: 13px;
     gap: 13px;
+    padding-inline: 0;
+  }
+  .month-name {
+    display: none;
+  }
+  .month-short {
+    display: inline;
   }
   .art-label {
     font-size: 11px;
@@ -976,7 +1000,7 @@ footer .wordmark {
     scroll-behavior: auto;
   }
   .view-modes button,
-  .month-selector button > span,
+  .month-dot,
   .measure-toggle [data-slot='switch'],
   .measure-toggle [data-slot='switch-thumb'] {
     transition: none;

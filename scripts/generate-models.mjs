@@ -117,7 +117,7 @@ for (const study of studies) {
     cord.name = 'cord';
     root.add(cord);
   }
-  root.rotation.set(0.06, -0.18, study.rotation);
+  root.rotation.set(0.06, study.yaw ?? -0.18, study.rotation);
   root.userData = {
     reference: study.reference,
     month: study.month,

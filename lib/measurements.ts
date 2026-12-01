@@ -97,4 +97,27 @@ export const measurements: Record<string, StudyMeasurements> = {
       ],
     },
   },
+  septiembre: {
+    date: '11 de septiembre de 2026',
+    regions: {
+      head: [m('BPD', '6,17 cm', 1), m('HC', '23,04 cm', 1)],
+      abdomen: [m('AC', '20,53 cm', 2)],
+      legs: [m('FL', '4,69 cm', 3)],
+    },
+  },
+  octubre: {
+    date: '7 de octubre de 2026',
+    regions: {
+      head: [m('BPD', '7,11 cm', 1), m('HC', '26,30 cm', 1)],
+      abdomen: [m('AC', '24,29 cm', 2)],
+    },
+  },
+  noviembre: {
+    date: '25 de noviembre de 2026',
+    regions: {
+      head: [m('BPD', '8,84 cm', 12), m('HC', '31,78 cm', 12)],
+      abdomen: [m('AC', '31,56 cm', 14)],
+      legs: [m('FL', '7,01 cm', 15)],
+    },
+  },
 };

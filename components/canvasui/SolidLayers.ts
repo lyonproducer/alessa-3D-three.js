@@ -5,7 +5,15 @@ import { gentleEase } from './particle-morph';
 const RESOLUTION = 80;
 const EXTENT = 1.65;
 const fields = new Map<string, Promise<Float32Array>>();
-const months = new Set(['mayo', 'junio', 'julio', 'agosto']);
+const months = new Set([
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+]);
 type Bounds = { center: THREE.Vector3; inv: number };
 type Pose = Bounds & { rotation: THREE.Quaternion; cord: number };
 
@@ -76,7 +84,7 @@ export function createSolidLayers(parent: THREE.Group) {
       const month = study.userData.month as string;
       let pending = fields.get(month);
       if (!pending) {
-        pending = fetch(`/models/clay/${month}.bin?v=1`)
+        pending = fetch(`/models/clay/${month}.bin?v=2`)
           .then(async (response) => {
             if (!response.ok)
               throw new Error(`Clay field: HTTP ${response.status}`);

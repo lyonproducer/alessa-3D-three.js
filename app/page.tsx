@@ -55,6 +55,31 @@ const chapters = [
     caption: 'Aquí contigo, Alessa',
     note: 'Las extremidades más largas y flexionadas de las ecografías de agosto inspiran esta figura.',
   },
+  {
+    id: 'septiembre',
+    label: 'Septiembre',
+    reference: 7,
+    scale: 3.4,
+    caption: 'Cada vez más cerquita',
+    note: 'Los detalles de la ecografía del 11 de septiembre inspiran una postura más recogida.',
+  },
+  {
+    id: 'octubre',
+    label: 'Octubre',
+    reference: 8,
+    scale: 3.5,
+    caption: 'Ya vemos tu carita',
+    note: 'La ecografía del 7 de octubre inspira el rostro y la mano que lo acompaña.',
+  },
+  {
+    id: 'noviembre',
+    label: 'Noviembre',
+    reference: 22,
+    scale: 3.6,
+    caption: 'Un poquito más cerca de abrazarte',
+    note: 'La figura se inspira en el rostro de la ecografía del 25 de noviembre. El álbum reúne las visitas del 4 y del 25.',
+    video: '/recuerdos/noviembre/ecografia.mp4',
+  },
 ];
 const viewModes = [
   { id: 'particles', label: 'Partículas' },
@@ -290,7 +315,7 @@ export default function Home() {
             </div>
             <img
               src={photos[chapter.reference]}
-              alt={`Ecografía original de ${chapter.label} que inspira la figura`}
+              alt={`Ecografía de ${chapter.label} que inspira la figura`}
             />
             <p>{chapter.note}</p>
             <small>
@@ -466,10 +491,14 @@ export default function Home() {
               key={c.id}
               className={month === c.id ? 'selected' : ''}
               aria-pressed={month === c.id}
+              aria-label={c.label}
               onClick={() => selectMonth(c.id)}
             >
-              <span aria-hidden="true" />
-              {c.label}
+              <span className="month-dot" aria-hidden="true" />
+              <span className="month-name">{c.label}</span>
+              <span className="month-short" aria-hidden="true">
+                {c.label.slice(0, 3)}
+              </span>
             </button>
           ))}
         </nav>
@@ -513,7 +542,7 @@ export default function Home() {
             </button>
           </div>
           <p className="art-explanation">
-            Las imágenes son nuestras ecografías originales. La figura 3D
+            Las imágenes provienen de nuestras ecografías. La figura 3D
             interpreta la silueta de cada etapa; no reconstruye el cuerpo real
             de Alessa.
           </p>
@@ -522,7 +551,7 @@ export default function Home() {
           <img
             className="main-echo"
             src={photos[photo]}
-            alt={`Ecografía original de ${chapter.label}, imagen ${photo + 1}`}
+            alt={`Ecografía de ${chapter.label}, imagen ${photo + 1}`}
             loading="lazy"
           />
           <nav
@@ -542,6 +571,20 @@ export default function Home() {
               </button>
             ))}
           </nav>
+          {chapter.video && (
+            <details className="memory-video">
+              <summary>Ver video del 25 de noviembre</summary>
+              <video
+                className="main-echo"
+                src={chapter.video}
+                aria-label="Video de la ecografía del 25 de noviembre, sin audio"
+                controls
+                muted
+                playsInline
+                preload="none"
+              />
+            </details>
+          )}
         </div>
       </section>
       <footer>

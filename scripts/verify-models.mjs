@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { studies } from './model-studies.mjs';
 globalThis.ProgressEvent = class {
   constructor(type, props) {
     this.type = type;
@@ -9,7 +10,7 @@ globalThis.ProgressEvent = class {
   }
 };
 const silhouettes = [];
-for (const month of ['mayo', 'junio', 'julio', 'agosto']) {
+for (const { month } of studies) {
   const gltf = await new GLTFLoader().parseAsync(
     await readFile(`public/models/${month}.gltf`, 'utf8'),
     '',
