@@ -56,6 +56,13 @@ const chapters = [
     note: 'Las extremidades más largas y flexionadas de las ecografías de agosto inspiran esta figura.',
   },
 ];
+const viewModes = [
+  { id: 'particles', label: 'Partículas' },
+  { id: 'solid', label: 'Sólido' },
+  { id: 'galaxy', label: 'Órbita' },
+] as const;
+type ViewMode = (typeof viewModes)[number]['id'];
+
 export default function Home() {
   const referenceToggleRef = useRef<HTMLButtonElement>(null);
   const referencePanelRef = useRef<HTMLElement>(null);
@@ -64,7 +71,8 @@ export default function Home() {
   const [region, setRegion] = useState<BodyRegion | null>(null);
   const [settled, setSettled] = useState(false);
   const [showMeasurements, setShowMeasurements] = useState(false);
-  const [solid, setSolid] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>('solid');
+  const [reducedMotion, setReducedMotion] = useState(false);
   const [month, setMonth] = useState('agosto'),
     [photo, setPhoto] = useState(17),
     [rotate, setRotate] = useState(false),
@@ -81,6 +89,18 @@ export default function Home() {
   const details = region ? (study.regions[region] ?? []) : [];
   const measurePanelOpen =
     showMeasurements && region !== null && settled && !failed;
+  const rotating = rotate && !reducedMotion;
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function update() {
+      setReducedMotion(media.matches);
+      if (media.matches) setRotate(false);
+    }
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
 
   function closeReference() {
     setReference(false);
@@ -133,6 +153,14 @@ export default function Home() {
     setFailed(false);
     setReady(false);
   }
+
+  function selectView(mode: ViewMode) {
+    if (mode === viewMode) return;
+    setViewMode(mode);
+    if (mode === 'galaxy' || viewMode === 'galaxy') {
+      setRotate(mode === 'galaxy' && !reducedMotion);
+    }
+  }
   return (
     <main id="inicio">
       <a href="#recuerdos" className="skip-link">
@@ -148,11 +176,11 @@ export default function Home() {
               key={`${reset}-particles-morph-v1`}
               className="particle-scene"
               ariaLabel={`Interpretación artística 3D de Alessa en ${chapter.label.toLowerCase()}`}
-              src={`/models/${month}.gltf?v=3`}
+              src={`/models/${month}.gltf?v=4`}
               count={28000}
               transitionDuration={3.6}
-              size={1.65}
-              sizeVariance={0.7}
+              size={1.15}
+              sizeVariance={0.3}
               color="#ffffff"
               scale={chapter.scale}
               cameraDistance={distance}
@@ -168,10 +196,12 @@ export default function Home() {
               damping={0.8}
               orbit
               zoom
-              autoRotate={rotate}
-              autoRotateSpeed={0.45}
+              autoRotate={rotating}
+              autoRotateSpeed={viewMode === 'galaxy' ? 2 : 0.45}
               womb
-              surface={solid}
+              surface={viewMode === 'solid'}
+              galaxy={viewMode === 'galaxy'}
+              ariaDescribedBy="viewer-instructions"
               onRegion={
                 showMeasurements
                   ? (next) => {
@@ -339,26 +369,24 @@ export default function Home() {
           <p className="orbit-hint" id="viewer-instructions">
             {showMeasurements
               ? 'Arrastra para girar · Señala o toca para ver sus medidas'
-              : 'Arrastra para girar · Pellizca para acercar'}
+              : viewMode === 'galaxy'
+                ? 'Arrastra o usa las flechas · Toca las estrellas'
+                : 'Arrastra para girar · Pellizca para acercar'}
           </p>
           <fieldset className="controls">
             <legend className="sr-only">Controles del visor 3D</legend>
             <fieldset className="view-modes">
               <legend className="sr-only">Aspecto del bebé</legend>
-              <button
-                disabled={failed}
-                aria-pressed={!solid}
-                onClick={() => setSolid(false)}
-              >
-                Partículas
-              </button>
-              <button
-                disabled={failed}
-                aria-pressed={solid}
-                onClick={() => setSolid(true)}
-              >
-                Sólido
-              </button>
+              {viewModes.map(({ id, label }) => (
+                <button
+                  key={id}
+                  disabled={failed}
+                  aria-pressed={viewMode === id}
+                  onClick={() => selectView(id)}
+                >
+                  {label}
+                </button>
+              ))}
             </fieldset>
             <label className="measure-toggle" htmlFor="measurements-switch">
               <span>Medidas</span>
@@ -394,15 +422,21 @@ export default function Home() {
                 <ZoomOut size={17} aria-hidden="true" />
               </button>
               <button
-                aria-label={rotate ? 'Pausar giro' : 'Girar automáticamente'}
-                aria-pressed={rotate}
-                title="Giro automático"
-                disabled={failed}
+                aria-label={rotating ? 'Pausar giro' : 'Girar automáticamente'}
+                aria-pressed={rotating}
+                title={
+                  reducedMotion
+                    ? 'Giro automático desactivado por la preferencia de movimiento reducido'
+                    : rotating
+                      ? 'Pausar giro'
+                      : 'Girar automáticamente'
+                }
+                disabled={failed || reducedMotion}
                 onClick={() => {
                   setRotate((v) => !v);
                 }}
               >
-                {rotate ? (
+                {rotating ? (
                   <Pause size={16} aria-hidden="true" />
                 ) : (
                   <Play size={16} aria-hidden="true" />

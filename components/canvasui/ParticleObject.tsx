@@ -10,6 +10,7 @@ import { createRectCache } from '../rect-cache';
 import { createWombEnvironment } from './WombEnvironment';
 import { createBabyExplorer } from './BabyExplorer';
 import { createSolidLayers } from './SolidLayers';
+import { createOrbitGalaxy } from './OrbitGalaxy';
 import type { BodyRegion } from '../../lib/measurements';
 import {
   alignCloud,
@@ -24,6 +25,7 @@ export interface ParticleObjectOptions {
   transitionDuration?: number;
   womb?: boolean;
   surface?: boolean;
+  galaxy?: boolean;
   touch?: boolean;
   caress?: number;
   onTouch?: (() => void) | null;
@@ -103,6 +105,7 @@ const DEFAULTS: Required<ParticleObjectOptions> = {
   transitionDuration: 3.6,
   womb: false,
   surface: false,
+  galaxy: false,
   touch: false,
   caress: 0,
   onTouch: null,
@@ -153,6 +156,7 @@ uniform float uDpr;
 uniform float uRefDist;
 uniform vec3 uTint;
 uniform float uUseTint;
+uniform float uGalaxy;
 
 void main() {
   vec3 p = position;
@@ -167,6 +171,8 @@ void main() {
   gl_PointSize = clamp(
     uSize * uDpr * jitter * (uRefDist / max(-mv.z, 0.1)), 0.0, 64.0);
   vColor = mix(aColor, uTint * aShade, uUseTint);
+  vec3 starlight = mix(vec3(0.49, 0.30, 0.80), vec3(1.0, 0.88, 0.98), aShade);
+  vColor = mix(vColor, starlight, uGalaxy);
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -175,13 +181,14 @@ precision highp float;
 in vec3 vColor;
 out vec4 outColor;
 uniform float uOpacity;
+uniform float uGalaxy;
 
 void main() {
   vec2 c = gl_PointCoord - 0.5;
   float r2 = dot(c, c);
   float alpha = 1.0 - smoothstep(0.16, 0.25, r2);
   if (alpha < 0.08) discard;
-  outColor = vec4(vColor, alpha * uOpacity);
+  outColor = vec4(vColor, alpha * uOpacity * (1.0 - 0.22 * uGalaxy));
 }`;
 
 interface CloudSample {
@@ -615,6 +622,10 @@ export function createParticleObject(
   scene.add(floatGroup);
   const solidLayers = createSolidLayers(fitGroup);
   let solidOpacity = config.surface ? 1 : 0;
+  let galaxy: ReturnType<typeof createOrbitGalaxy> | undefined;
+  let galaxyOpacity = config.galaxy ? 1 : 0;
+  let galaxyHover = 0;
+  const galaxyPointer = new THREE.Vector2();
   let explorer: ReturnType<typeof createBabyExplorer> | null = null;
   let interactionReady = false;
   let morphProgress = 1;
@@ -641,6 +652,7 @@ export function createParticleObject(
       uRefDist: { value: config.cameraDistance },
       uTint: { value: new THREE.Color(1, 1, 1) },
       uUseTint: { value: 0 },
+      uGalaxy: { value: galaxyOpacity },
     },
   });
 
@@ -834,6 +846,10 @@ export function createParticleObject(
   const tint = new THREE.Color();
 
   function applyOptions() {
+    if (config.galaxy && !galaxy) {
+      galaxy = createOrbitGalaxy(floatGroup);
+      galaxy.resize(camera.aspect, renderer.getPixelRatio());
+    }
     renderer.setClearColor(
       new THREE.Color(config.background || '#000000'),
       config.background ? 1 : 0,
@@ -874,6 +890,7 @@ export function createParticleObject(
     material.uniforms.uDpr.value = pr;
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    galaxy?.resize(camera.aspect, pr);
   }
 
   const observer = new ResizeObserver(resize);
@@ -962,6 +979,10 @@ export function createParticleObject(
     }
   }
   function onPointerDown(event: PointerEvent) {
+    const rect = rectCache.current;
+    pointerX = event.clientX - rect.left;
+    pointerY = event.clientY - rect.top;
+    pointerActive = true;
     if (pointerDown) dragged = true;
     else {
       downX = event.clientX;
@@ -976,6 +997,7 @@ export function createParticleObject(
     if (pointerDown && !dragged && event.target === canvas)
       exploreAt(event, true);
     pointerDown = false;
+    if (event.pointerType === 'touch') onPointerLeave();
     canvas.style.cursor = 'grab';
   }
 
@@ -986,10 +1008,33 @@ export function createParticleObject(
     lastPointerTime = 0;
   }
 
+  function onKeyDown(event: KeyboardEvent) {
+    if (!config.orbit || event.altKey || event.ctrlKey || event.metaKey) return;
+    const angle = Math.PI / 12;
+    switch (event.key) {
+      case 'ArrowLeft':
+        controls.rotateLeft(angle);
+        break;
+      case 'ArrowRight':
+        controls.rotateLeft(-angle);
+        break;
+      case 'ArrowUp':
+        controls.rotateUp(angle);
+        break;
+      case 'ArrowDown':
+        controls.rotateUp(-angle);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  }
+
   canvas.addEventListener('pointermove', onPointerMove, { passive: true });
   canvas.addEventListener('pointerleave', onPointerLeave, { passive: true });
   canvas.addEventListener('pointercancel', onPointerLeave, { passive: true });
   canvas.addEventListener('pointerdown', onPointerDown, { passive: true });
+  canvas.addEventListener('keydown', onKeyDown);
   window.addEventListener('pointerup', onPointerUp, { passive: true });
 
   const raycaster = new THREE.Raycaster();
@@ -1132,7 +1177,7 @@ export function createParticleObject(
     }
     const delta = lastTime ? Math.min((time - lastTime) / 1000, 1 / 30) : 0;
     lastTime = time;
-    controls.update();
+    controls.update(delta);
 
     if (!reducedMotion) {
       elapsed += delta * config.floatSpeed;
@@ -1183,6 +1228,28 @@ export function createParticleObject(
       : solidOpacity +
         (solidTarget - solidOpacity) * (1 - Math.exp(-delta * 9));
     solidLayers.update(morphProgress, solidOpacity);
+    if (galaxy) {
+      const blend = 1 - Math.exp(-delta * 10);
+      const target = config.galaxy ? 1 : 0;
+      galaxyOpacity = reducedMotion
+        ? target
+        : THREE.MathUtils.lerp(galaxyOpacity, target, blend);
+      galaxyHover = reducedMotion
+        ? 0
+        : THREE.MathUtils.lerp(galaxyHover, pointerActive ? 1 : 0, blend);
+      const size = rectCache.current;
+      galaxyPointer.set(
+        (pointerX / Math.max(size.width, 1)) * 2 - 1,
+        1 - (pointerY / Math.max(size.height, 1)) * 2,
+      );
+      galaxy.update(
+        galaxyOpacity,
+        controls.autoRotate && config.galaxy ? delta : 0,
+        galaxyPointer,
+        galaxyHover,
+      );
+      material.uniforms.uGalaxy.value = galaxyOpacity;
+    }
     material.uniforms.uOpacity.value = 1 - solidOpacity;
     material.depthWrite = solidOpacity < 0.002;
     if (points) points.visible = solidOpacity < 0.998;
@@ -1194,7 +1261,7 @@ export function createParticleObject(
     }
     for (const skin of surfaceMaterials)
       skin.emissiveIntensity = 0.16 + touchPulse * 0.22;
-    environment?.update(reducedMotion ? 0 : time / 1000, pulse);
+    environment?.update(reducedMotion ? 0 : time / 1000, pulse, galaxyOpacity);
     renderer.render(scene, camera);
   }
 
@@ -1269,8 +1336,10 @@ export function createParticleObject(
       canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('pointercancel', onPointerLeave);
       canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('pointerup', onPointerUp);
       environment?.dispose();
+      galaxy?.dispose();
       controls.dispose();
       clearAsset();
       material.dispose();
@@ -1282,12 +1351,14 @@ export function createParticleObject(
 
 export interface ParticleObjectProps extends ParticleObjectOptions {
   ariaLabel?: string;
+  ariaDescribedBy?: string;
   className?: string;
   style?: React.CSSProperties;
 }
 
 export function ParticleObject({
   ariaLabel,
+  ariaDescribedBy,
   className,
   style,
   ...options
@@ -1321,6 +1392,8 @@ export function ParticleObject({
         ref={canvasRef}
         role="img"
         aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
+        tabIndex={options.orbit ? 0 : undefined}
         style={{
           position: 'absolute',
           inset: 0,

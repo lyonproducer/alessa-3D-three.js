@@ -133,6 +133,10 @@ button svg {
       #090909e8
     );
 }
+.particle-scene canvas:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: -5px;
+}
 .masthead {
   position: absolute;
   top: 0;
@@ -943,7 +947,7 @@ footer .wordmark {
     margin-bottom: 12px;
   }
   .view-modes button {
-    padding: 10px 11px;
+    padding: 10px 8px;
     font-size: 12px;
   }
   .measure-toggle {
